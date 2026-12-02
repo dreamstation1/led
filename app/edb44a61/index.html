@@ -1520,6 +1520,7 @@ function refreshVisibleStationInfo(){
 function routeCategory(name){
   const n=String(name||'').trim().split(' · ')[0];
   if(/^N\d+/i.test(n))return '심야';
+  if(/^반딧불이\d+/.test(n))return '심야'; // 반딧불이01 등 서울 심야버스 (마을 규칙보다 먼저)
   if(/^[가-힣]+(?:\d{1,2}(?:-\d+)?)$/.test(n))return '마을';
   if(/^9\d{3}/.test(n)||/^M\d+/i.test(n))return '광역';
   if(/^\d{3}$/.test(n))return '간선';
