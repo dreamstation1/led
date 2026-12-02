@@ -34,6 +34,9 @@ for q in [str(d) for d in range(10)] + ["N", "급행", "강", "관", "광", "구
         if str(x.get("busRouteId", "")).startswith(("1", "0")) and x.get("routeType") not in ("7", "8"):
             found[x["busRouteId"]] = x["busRouteNm"]
     time.sleep(0.3)
+# 이름 검색에 안 걸리는 노선 (반딧불이01 = API 이름 "반딧01")
+EXTRA = {"113000009": "반딧불이01"}
+found.update(EXTRA)
 print("API routes", len(found), "data routes", len(known), flush=True)
 # 검색에 안 걸린 기존 노선도 ID 로 직접 확인 (없어진 노선이면 정류소 목록이 비어 있음)
 for rid, r in known.items():
