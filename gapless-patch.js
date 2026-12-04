@@ -66,13 +66,18 @@
   // Actual recordings already contain their original trailing announcements.
   const ENGLISH_TTS_EXTRA_PROBABILITY=.7;
   const ENGLISH_TTS_EXTRAS=Array.from({length:28},(_,i)=>'audio/tts-extra-'+String(i+1).padStart(2,'0')+'.wav');
+  // Recorded English clips whose original trailing announcement was cut off get the same random extras.
+  const EXTRA_OK=new Set();
+  const extraKey=k=>String(k||'').replace(/\.wav$/i,'').replace(/\s/g,'');
+  fetch((window.LED_BASE||'')+'audio-extra-ok.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a))a.forEach(n=>EXTRA_OK.add(extraKey(n)));}).catch(()=>{});
+  const extraEligible=seg=>seg.kind==='tts'||seg.ai||EXTRA_OK.has(extraKey(seg.key));
   function chooseEnglishTtsExtra(seg,random=Math.random){
-    if(!seg||seg.category!=='stops'||! / \(1\)$/.test(seg.key)||!(seg.kind==='tts'||seg.ai))return null;
+    if(!seg||seg.category!=='stops'||! / \(1\)$/.test(seg.key)||!extraEligible(seg))return null;
     if(random()>=ENGLISH_TTS_EXTRA_PROBABILITY)return null;
     return ENGLISH_TTS_EXTRAS[Math.floor(random()*ENGLISH_TTS_EXTRAS.length)];
   }
   async function appendEnglishTtsExtra(items){
-    const index=items.findIndex(seg=>seg?.category==='stops'&&/ \(1\)$/.test(seg.key)&&(seg.kind==='tts'||seg.ai));
+    const index=items.findIndex(seg=>seg?.category==='stops'&&/ \(1\)$/.test(seg.key)&&extraEligible(seg));
     if(index<0)return items;
     const path=chooseEnglishTtsExtra(items[index]);
     if(!path)return items;
