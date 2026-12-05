@@ -767,6 +767,17 @@
       return resolved;
     }
     if(skipEnglish)return resolved;
+    // 첫 정류장도 종점처럼 공익광고가 없다 (2026-12-05): no ad rule clip, no recording with its ad built in, no random extra.
+    const first=typeof currentGuideStops!=='undefined'&&currentGuideStops.length>1&&
+      (currentGuideStops[0]===stop||(currentGuideStops[0].audioName||currentGuideStops[0].name)===stopKey);
+    if(first){
+      resolved.noAd=true;
+      if(stopEnglishIsAd(stopKey))return resolved;
+      const englishStop=await resolveSegment('stops',stopKey+' (1)',false,waitForAi);
+      const withAd=englishStop&&englishStop.kind==='audio'&&!englishStop.ai&&englishStop.buf&&englishStop.buf.duration>4.5;
+      if(englishStop&&englishStop.kind!=='missing'&&!withAd)resolved.push(await resolveSegment('phrases_en','thisstopis'),englishStop);
+      return resolved;
+    }
     if(stopEnglishIsAd(stopKey)){       // the recorded ad straight after the Korean; nothing when it is missing
       const ad=await resolveSegment('stops',stopKey+' (1)',true);
       if(ad.kind==='audio')resolved.push(ad);
@@ -809,7 +820,7 @@
       try{
         const resolved=await resolveAnnouncement(stop,next,!!options.waitForAi);
         if(controller.signal.aborted)return;
-        if(!resolved.terminal)await appendEnglishTtsExtra(resolved);     // 종점: no ad after the English
+        if(!resolved.terminal&&!resolved.noAd)await appendEnglishTtsExtra(resolved);     // 첫 정류장·종점: no ad after the English
         if(controller.signal.aborted)return;
         announceSignal(true);
         await playResolvedSequence(resolved,controller.signal);
