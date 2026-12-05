@@ -157,9 +157,23 @@
       .then(g=>new Map(Object.entries(g).map(([k,v])=>[k.replace(/\s*\(\d+\)$/,''),String(v)===NEW_STYLE_GROUP?NEW_STYLE_VOICE:String(v)]))).catch(()=>new Map());
     return voiceGroupsPromise;
   }
-  // 사용자 12-05: 녹음이 없는 정류소는 최근에 이름이 바뀐 곳(예: 갈월동→동자동)이거나 새로 생긴 곳이라
-  // 옆 정류소의 구형 그룹을 따라가지 말고 항상 신형 목소리(voice=3, TTS 페이지의 "목소리 8 (신형)" jsk)로 읽는다.
+  // 사용자 12-05: 2025~2026년에 이름이 바뀐 정류소(renamed-stops.json, 예: 갈월동→동자동)는 AI 음성을
+  // 항상 신형 목소리(voice=3, TTS 페이지의 "목소리 8 (신형)" jsk)로 읽는다. 나머지는 원래처럼 주변 녹음 그룹.
+  let renamedPromise=null;
+  function loadRenamed(){
+    renamedPromise=renamedPromise||fetch((window.LED_BASE||'')+'renamed-stops.json').then(r=>r.ok?r.json():{})
+      .then(j=>new Set((j.names||[]).map(n=>String(n).replace(/\s+/g,'')))).catch(()=>new Set());
+    return renamedPromise;
+  }
   async function voiceGroupFor(name,stops){
+    if((await loadRenamed()).has(String(name).replace(/\s+/g,'')))return NEW_STYLE_VOICE;
+    const g=await loadVoiceGroups();
+    if(g.has(name))return g.get(name);
+    const src=stops||(typeof currentGuideStops!=='undefined'?currentGuideStops:[]);
+    const list=src.map(s=>typeof s==='string'?s:(s.audioName||s.name));
+    const i=list.indexOf(name);
+    if(i<0)return NEW_STYLE_VOICE;
+    for(let d=1;d<list.length;d++)for(const j of [i-d,i+d])if(j>=0&&j<list.length&&g.has(list[j]))return g.get(list[j]);
     return NEW_STYLE_VOICE;
   }
   async function ttsInfo(category,key){
