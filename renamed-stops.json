@@ -1,5 +1,5 @@
 {
-"note": "2025-2026 renamed Seoul bus stops (new names, city + village). AI voice for these uses the new-style voice (voice=3, jsk).",
+"note": "2025-2026 renamed Seoul bus stops (new names, city + village). AI voice for these uses the new-style voice (voice=3, jsk). 2026-12-13: also every 571 stop that has no recording (34, user asked for the new voice on all).",
 "names": [
 "BYC하이시티",
 "CM병원.독도체험관",
@@ -1111,7 +1111,34 @@
 "힐스테이트리슈빌강일501동",
 "힐스테이트리슈빌강일503동",
 "힐스테이트서울숲리버아파트",
-"힐스테이트장안센트럴"
+"힐스테이트장안센트럴",
+"마포농수산물시장.월드컵공원",
+"디지털3단지사거리",
+"디지털3단지.(주)로옴코리아",
+"디지털3단지.롯데이노베이트",
+"디지털3단지.영창실업",
+"디지털3단지.월드벤처센터",
+"가산동기점",
+"가산동종점",
+"가리봉시장",
+"금천패션아울렛사거리.마리오",
+"남구로역3번출구",
+"구로2동성당",
+"구산역1번출구",
+"구산역2번출구.예일여고",
+"새절역",
+"새절역.숭실고입구",
+"대조동주민센터",
+"불광지구대",
+"연서중학교입구",
+"연신초등학교",
+"와산교",
+"은진초교입구.은뜨락도서관",
+"은평구민체육센터앞",
+"신도초중교입구.한국고전번역원",
+"북한산대창센시티아파트",
+"길훈로즈빌아파트",
+"종로약국"
 ],
 "nodes": [
 "100000018",
@@ -2233,5 +2260,9 @@
 "124000459",
 "124000467",
 "124000468"
-]
+],
+"say": {
+"새절역": "새절역, 지하철 육호선"
+},
+"say_note": "TTS text override only (voice still from names). 새절역 gets the subway tail like the 674 마포구청역 recording."
 }

@@ -165,6 +165,12 @@
       .then(j=>new Set((j.names||[]).map(n=>String(n).replace(/\s+/g,'')))).catch(()=>new Set());
     return renamedPromise;
   }
+  let renamedSayPromise=null;
+  function loadRenamedSay(){
+    renamedSayPromise=renamedSayPromise||fetch((window.LED_BASE||'')+'renamed-stops.json').then(r=>r.ok?r.json():{})
+      .then(j=>Object.fromEntries(Object.entries(j.say||{}).map(([k,v])=>[String(k).replace(/\s+/g,''),String(v)]))).catch(()=>({}));
+    return renamedSayPromise;
+  }
   async function voiceGroupFor(name,stops){
     if((await loadRenamed()).has(String(name).replace(/\s+/g,'')))return NEW_STYLE_VOICE;
     const g=await loadVoiceGroups();
@@ -182,7 +188,12 @@
       const name=key.replace(/ \(1\)$/,'');
       try{return {text:await translateStationName(name),lang:'en-US',source:name};}catch(e){return {text:name,lang:'en-US'};}
     }
-    if(category==='stops')return {text:String(key).replace(/ \(1\)$/,'')+'입니다',lang:'ko-KR',voice:await voiceGroupFor(String(key))};
+    if(category==='stops'){
+      // 사용자 12-13: renamed-stops.json "say" = 읽는 글자만 바꿈 (예: 새절역 -> 새절역, 지하철 육호선입니다 / 674 마포구청역 녹음처럼)
+      const k=String(key).replace(/ \(1\)$/,'');
+      const say=(await loadRenamedSay())[k.replace(/\s+/g,'')];
+      return {text:(say||k)+'입니다',lang:'ko-KR',voice:await voiceGroupFor(String(key))};
+    }
     const m={'이번정류소':'이번 정류소는','다음정류소':'다음 정류소는','종점입니다':'종점입니다'};
     return {text:m[key]||key,lang:'ko-KR'};
   }
