@@ -351,6 +351,19 @@
   }
   const BufCache=new Map();
   const LoudnessGainCache=new WeakMap();
+  // 사용자 12-16 "어떤 건 작고 어떤 건 크다": 차 소음까지 재던 평균 대신 귀에 들리는 말소리 크기(K-weighting,
+  // 큰 블록에서 12 dB 안쪽만)를 재서 맞춘다.
+  function speechLoudness(data,fs){
+    const bq=(f,b0,b1,b2,a1,a2)=>{let x1=0,x2=0,y1=0,y2=0;const o=new Float32Array(f.length);for(let i=0;i<f.length;i++){const x=f[i],y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;o[i]=y;}return o;};
+    let Q=.7071752369554196,K=Math.tan(Math.PI*1681.974450955533/fs);const Vh=Math.pow(10,3.999843853973347/20),Vb=Math.pow(Vh,.4996667741545416);let a0=1+K/Q+K*K;
+    let y=bq(data,(Vh+Vb*K/Q+K*K)/a0,2*(K*K-Vh)/a0,(Vh-Vb*K/Q+K*K)/a0,2*(K*K-1)/a0,(1-K/Q+K*K)/a0);
+    Q=.5003270373238773;K=Math.tan(Math.PI*38.13547087602444/fs);a0=1+K/Q+K*K;
+    y=bq(y,1,-2,1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0);
+    const k=Math.max(64,Math.round(fs*.05)),p=[];
+    for(let s=0;s+k<=y.length||s===0;s+=k>>1){let e=0,n=0;for(let i=s;i<Math.min(y.length,s+k);i++){e+=y[i]*y[i];n++;}p.push(e/Math.max(1,n)+1e-12);}
+    const top=p.slice().sort((a,b)=>a-b)[Math.floor((p.length-1)*.9)]*Math.pow(10,-1.2),v=p.filter(e=>e>top);
+    return -.691+10*Math.log10(v.reduce((a,b)=>a+b,0)/Math.max(1,v.length));
+  }
   function loudnessGain(buf){
     if(LoudnessGainCache.has(buf))return LoudnessGainCache.get(buf);
     // Measure only blocks containing speech, so leading/trailing silence does
@@ -369,8 +382,10 @@
       if(count&&Math.sqrt(energy/count)>=.006){activeEnergy+=energy;activeCount+=count;}
     }
     const rms=Math.sqrt((activeCount?activeEnergy:totalEnergy)/Math.max(1,activeCount||totalCount));
-    const TARGET_RMS=.12,MAX_PEAK=.94;
-    let gain=rms>0?TARGET_RMS/rms:1;
+    const TARGET_LOUDNESS=-17.9,MAX_PEAK=.94;
+    const mono=new Float32Array(buf.length);
+    for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/buf.numberOfChannels;}
+    let gain=rms>0?Math.pow(10,(TARGET_LOUDNESS-speechLoudness(mono,buf.sampleRate))/20):1;
     gain=Math.max(.3,Math.min(4,gain));
     if(peak>0)gain=Math.min(gain,MAX_PEAK/peak);
     LoudnessGainCache.set(buf,gain);
