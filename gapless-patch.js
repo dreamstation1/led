@@ -440,18 +440,16 @@
   }
   const BufCache=new Map();
   const LoudnessGainCache=new WeakMap();
-  // 사용자 12-16 "어떤 건 작고 어떤 건 크다": 차 소음까지 재던 평균 대신 귀에 들리는 말소리 크기(K-weighting,
+  // 사용자 12-16 "잡음 때문에 방송이 작게 들린다": 차 소음은 빼고 말소리만(
   // 큰 블록에서 12 dB 안쪽만)를 재서 맞춘다.
   function speechLoudness(data,fs){
-    const bq=(f,b0,b1,b2,a1,a2)=>{let x1=0,x2=0,y1=0,y2=0;const o=new Float32Array(f.length);for(let i=0;i<f.length;i++){const x=f[i],y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;o[i]=y;}return o;};
-    let Q=.7071752369554196,K=Math.tan(Math.PI*1681.974450955533/fs);const Vh=Math.pow(10,3.999843853973347/20),Vb=Math.pow(Vh,.4996667741545416);let a0=1+K/Q+K*K;
-    let y=bq(data,(Vh+Vb*K/Q+K*K)/a0,2*(K*K-Vh)/a0,(Vh-Vb*K/Q+K*K)/a0,2*(K*K-1)/a0,(1-K/Q+K*K)/a0);
-    Q=.5003270373238773;K=Math.tan(Math.PI*38.13547087602444/fs);a0=1+K/Q+K*K;
-    y=bq(y,1,-2,1,2*(K*K-1)/a0,(1-K/Q+K*K)/a0);
-    const k=Math.max(64,Math.round(fs*.05)),p=[];
+    // 300 Hz~5 kHz 말소리 대역만, 큰 블록에서 12 dB 안쪽만 재고 밑에 깔린 일정한 잡음은 뺀다.
+    const rbj=(x,f0,hp)=>{const w=2*Math.PI*f0/fs,c=Math.cos(w),a=Math.sin(w)/(2*.70710678),a0=1+a,b0=(hp?(1+c)/2:(1-c)/2)/a0,b1=(hp?-(1+c):1-c)/a0,a1=-2*c/a0,a2=(1-a)/a0;let x1=0,x2=0,y1=0,y2=0;const o=new Float64Array(x.length);for(let i=0;i<x.length;i++){const v=x[i],y=b0*v+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=v;y2=y1;y1=y;o[i]=y;}return o;};
+    const y=rbj(rbj(rbj(data,300,1),300,1),Math.min(5000,fs*.45),0),k=Math.max(64,Math.floor(fs*.05+.5)),p=[];
     for(let s=0;s+k<=y.length||s===0;s+=k>>1){let e=0,n=0;for(let i=s;i<Math.min(y.length,s+k);i++){e+=y[i]*y[i];n++;}p.push(e/Math.max(1,n)+1e-12);}
-    const top=p.slice().sort((a,b)=>a-b)[Math.floor((p.length-1)*.9)]*Math.pow(10,-1.2),v=p.filter(e=>e>top);
-    return -.691+10*Math.log10(v.reduce((a,b)=>a+b,0)/Math.max(1,v.length));
+    const q=p.slice().sort((a,b)=>a-b),top=q[Math.floor((q.length-1)*.9)]*Math.pow(10,-1.2),v=p.filter(e=>e>top);
+    const m=v.reduce((a,b)=>a+b,0)/Math.max(1,v.length)||1e-12,noise=Math.min(q[Math.floor((q.length-1)*.08)],m*.6);
+    return 10*Math.log10(m-noise);
   }
   function loudnessGain(buf){
     if(LoudnessGainCache.has(buf))return LoudnessGainCache.get(buf);
@@ -471,7 +469,7 @@
       if(count&&Math.sqrt(energy/count)>=.006){activeEnergy+=energy;activeCount+=count;}
     }
     const rms=Math.sqrt((activeCount?activeEnergy:totalEnergy)/Math.max(1,activeCount||totalCount));
-    const TARGET_LOUDNESS=-17.9,MAX_PEAK=.94;
+    const TARGET_LOUDNESS=-22.4,MAX_PEAK=.94;
     const mono=new Float32Array(buf.length);
     for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/buf.numberOfChannels;}
     let gain=rms>0?Math.pow(10,(TARGET_LOUDNESS-speechLoudness(mono,buf.sampleRate))/20):1;
