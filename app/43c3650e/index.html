@@ -4385,6 +4385,7 @@ function audioPaths(category,key){
   // 전체 이름 그대로 녹음하면 그 파일이 먼저 매칭돼 이 폴백은 자동으로
   // 안 쓰이게 됨). " (1)" 같은 뒤쪽 접미사는 떼었다가 다시 붙인다.
   if(category==='stops' && key.includes('.')){
+    keys.add(key.replace(/\s*\.\s*/g,'.')); // '아파트. 까치산' = '아파트.까치산'
     const suffix=(key.match(/ \(1\)$/)||[''])[0];
     const base=suffix?key.slice(0,-suffix.length):key;
     const firstPart=base.split('.')[0].trim();
